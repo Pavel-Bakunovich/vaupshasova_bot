@@ -839,20 +839,41 @@ body {
 }
 
 .player-link {
-    border: 0;
-    padding: 0;
-    background: transparent;
-    color: var(--tg-theme-link-color, #168acd);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    border: 1px solid rgba(225, 147, 12, 0.4);
+    border-radius: 999px;
+    padding: 4px 9px;
+    background: rgba(225, 147, 12, 0.1);
+    color: var(--tg-theme-link-color, #9a5d00);
     font: inherit;
     font-weight: inherit;
     text-align: left;
-    text-decoration: underline;
-    text-decoration-color: rgba(22, 138, 205, 0.45);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
     cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 100ms ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.player-link:hover {
+    border-color: #e1930c;
+    background: rgba(225, 147, 12, 0.2);
+    box-shadow: 0 2px 6px rgba(145, 93, 0, 0.16);
+    transform: translateY(-1px);
 }
 
 .player-link:active {
-    opacity: 0.7;
+    background: rgba(225, 147, 12, 0.3);
+    box-shadow: inset 0 2px 4px rgba(100, 64, 0, 0.18);
+    transform: scale(0.96);
+}
+
+.player-link:focus-visible {
+    outline: 2px solid var(--tg-theme-link-color, #168acd);
+    outline-offset: 2px;
 }
 
 .slot-content .player-link {
@@ -1047,7 +1068,6 @@ body {
 
 .awards-year-title {
     margin-bottom: 8px;
-    color: #b87900;
     font-size: 20px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -1094,8 +1114,7 @@ body {
 
 .awards-category-title {
     margin-bottom: 4px;
-    color: #b87900;
-    font-size: 17px;
+    font-size: 20px;
     font-weight: 800;
     line-height: 1.35;
     overflow-wrap: anywhere;
