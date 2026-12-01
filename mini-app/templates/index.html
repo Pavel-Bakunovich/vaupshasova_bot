@@ -103,6 +103,7 @@
                     <button class="nav-btn" onclick="showScreen('games-log-screen')">📜 История игр</button>
                     <button class="nav-btn" onclick="showScreen('records-screen')">🏅 Рекорды</button>
                     <button class="nav-btn" onclick="showScreen('seasons-history-screen')">🗓️ История сезонов</button>
+                    <button class="nav-btn" onclick="showScreen('golden-vaupshas-screen')">⭐️ Золотой Ваупшас</button>
                     <button class="nav-btn" onclick="showScreen('balance-screen')">💰 Финансы</button>
                 </div>
             </div>
@@ -153,6 +154,22 @@
             </div>
             <div class="details-content">
                 <div id="seasons-history-content"><div class="loading">Загрузка...</div></div>
+            </div>
+        </div>
+
+        <!-- Golden Vaupshas Awards Screen -->
+        <div id="golden-vaupshas-screen" class="screen">
+            <div class="header">
+                <button class="back-button" onclick="showScreen('home-screen')">← Назад</button>
+                <h1>⭐️ Золотой Ваупшас</h1>
+                <p id="golden-vaupshas-header">-</p>
+            </div>
+            <div class="details-content">
+                <div class="awards-view-switch" role="group" aria-label="Группировка наград">
+                    <button class="awards-view-button active" type="button" aria-pressed="true" onclick="setGoldenVaupshasView('year')">По годам</button>
+                    <button class="awards-view-button" type="button" aria-pressed="false" onclick="setGoldenVaupshasView('category')">По категориям</button>
+                </div>
+                <div id="golden-vaupshas-content"><div class="loading">Загрузка...</div></div>
             </div>
         </div>
 

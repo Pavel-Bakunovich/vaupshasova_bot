@@ -923,3 +923,118 @@ body {
     color: var(--tg-theme-hint-color, #999);
     margin-top: 2px;
 }
+
+/* ---------- Golden Vaupshas Awards Screen ---------- */
+.awards-view-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: 16px;
+    padding: 3px;
+    background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+    border-radius: 8px;
+}
+
+.awards-view-button {
+    min-height: 40px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--tg-theme-text-color, #000);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.awards-view-button.active {
+    background: var(--tg-theme-bg-color, #fff);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.awards-view-button:focus-visible {
+    outline: 2px solid #b87900;
+    outline-offset: 2px;
+}
+
+.awards-year {
+    margin-bottom: 16px;
+    padding: 14px;
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+    border-left: 4px solid #e1930c;
+    border-radius: 8px;
+}
+
+.awards-year-title {
+    margin-bottom: 8px;
+    color: #b87900;
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.awards-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1px 14px;
+}
+
+.award-row {
+    min-width: 0;
+    padding: 9px 0;
+    border-top: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+}
+
+.award-category {
+    margin-bottom: 3px;
+    color: var(--tg-theme-hint-color, #777);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.award-winners {
+    color: var(--tg-theme-text-color, #000);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.award-tie {
+    color: #b87900;
+}
+
+.awards-category {
+    margin-bottom: 16px;
+    padding: 14px;
+    background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+    border-left: 4px solid #e1930c;
+    border-radius: 8px;
+}
+
+.awards-category-title {
+    margin-bottom: 4px;
+    color: var(--tg-theme-text-color, #000);
+    font-size: 17px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.awards-category-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1px 14px;
+}
+
+.award-season-row {
+    min-width: 0;
+    padding: 9px 0;
+    border-top: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+}
+
+.award-season-year {
+    margin-bottom: 3px;
+    color: #b87900;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}

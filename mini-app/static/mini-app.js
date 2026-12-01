@@ -17,6 +17,8 @@ if (!user || !user.id) {
     console.log('Using mock user for testing:', user);
 }
 let currentPlayerData = null;
+let goldenVaupshasAwards = null;
+let goldenVaupshasView = 'year';
 
 // Initialization
 document.addEventListener('DOMContentLoaded', function() {
@@ -500,7 +502,87 @@ function showScreen(screenId) {
         loadRecords();
     } else if (screenId === 'seasons-history-screen') {
         loadSeasonsHistory();
+    } else if (screenId === 'golden-vaupshas-screen') {
+        loadGoldenVaupshas();
     }
+}
+
+// ---------- Golden Vaupshas awards screen ----------
+
+async function loadGoldenVaupshas() {
+    const content = document.getElementById('golden-vaupshas-content');
+    if (goldenVaupshasAwards) {
+        renderGoldenVaupshas();
+        return;
+    }
+
+    try {
+        const response = await fetch('/static/golden_vaupshas.json');
+        if (!response.ok) throw new Error('Failed to load Golden Vaupshas awards');
+        goldenVaupshasAwards = await response.json();
+        renderGoldenVaupshas();
+    } catch (error) {
+        console.error('Error loading Golden Vaupshas awards:', error);
+        content.innerHTML = '<div class="error">Ошибка при загрузке истории наград</div>';
+    }
+}
+
+function setGoldenVaupshasView(view) {
+    goldenVaupshasView = view;
+    document.querySelectorAll('.awards-view-button').forEach(button => {
+        const selected = button.getAttribute('onclick').includes(`'${view}'`);
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+    if (goldenVaupshasAwards) renderGoldenVaupshas();
+}
+
+function renderGoldenVaupshas() {
+    const content = document.getElementById('golden-vaupshas-content');
+    const years = [...new Set(Object.values(goldenVaupshasAwards).flatMap(winners => Object.keys(winners)))]
+        .sort((left, right) => Number(right) - Number(left));
+    document.getElementById('golden-vaupshas-header').textContent = `История наград: ${years.length} сезонов`;
+
+    if (years.length === 0) {
+        content.innerHTML = '<div class="loading">Наград пока нет</div>';
+        return;
+    }
+
+    if (goldenVaupshasView === 'category') {
+        content.innerHTML = Object.entries(goldenVaupshasAwards).map(([category, winners]) => {
+            const rows = years.map(year => {
+                const winner = winners[year];
+                if (!winner || (Array.isArray(winner) && winner.length === 0)) return '';
+                const names = Array.isArray(winner) ? winner : [winner];
+                return `<div class="award-season-row">
+                    <div class="award-season-year">${escapeHtml(year)}</div>
+                    <div class="award-winners">${names.map(escapeHtml).join('<span class="award-tie"> · </span>')}</div>
+                </div>`;
+            }).join('');
+            if (!rows) return '';
+            return `<section class="awards-category">
+                <h2 class="awards-category-title">${escapeHtml(category)}</h2>
+                <div class="awards-category-list">${rows}</div>
+            </section>`;
+        }).join('');
+        return;
+    }
+
+    content.innerHTML = years.map(year => {
+        const awardRows = Object.entries(goldenVaupshasAwards).map(([category, winners]) => {
+            const winner = winners[year];
+            if (!winner || (Array.isArray(winner) && winner.length === 0)) return '';
+            const names = Array.isArray(winner) ? winner : [winner];
+            return `<div class="award-row">
+                <div class="award-category">${escapeHtml(category)}</div>
+                <div class="award-winners">${names.map(escapeHtml).join('<span class="award-tie"> · </span>')}</div>
+            </div>`;
+        }).join('');
+        return `<section class="awards-year">
+            <h2 class="awards-year-title">${escapeHtml(year)}</h2>
+            <div class="awards-list">${awardRows}</div>
+        </section>`;
+    }).join('');
 }
 
 // ---------- Seasons history screen ----------
