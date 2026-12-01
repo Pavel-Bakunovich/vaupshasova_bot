@@ -98,6 +98,7 @@
 
                 <!-- Navigation -->
                 <div class="nav-links">
+                    <button class="nav-btn" onclick="openPlayerProfile(currentPlayerData?.id)">👤 Мой профиль</button>
                     <button class="nav-btn" onclick="showScreen('season-stats-screen')">📈 Статистика сезона</button>
                     <button class="nav-btn" onclick="showScreen('alltime-stats-screen')">📊 Полная статистика</button>
                     <button class="nav-btn" onclick="showScreen('games-log-screen')">📜 История игр</button>
@@ -106,6 +107,18 @@
                     <button class="nav-btn" onclick="showScreen('golden-vaupshas-screen')">⭐️ Золотой Ваупшас</button>
                     <button class="nav-btn" onclick="showScreen('balance-screen')">💰 Финансы</button>
                 </div>
+            </div>
+        </div>
+
+        <!-- Player Profile Screen -->
+        <div id="player-profile-screen" class="screen">
+            <div class="header">
+                <button class="back-button" onclick="returnFromPlayerProfile()">← Назад</button>
+                <h1>👤 Профиль игрока</h1>
+                <p id="player-profile-name">Загрузка...</p>
+            </div>
+            <div class="details-content" id="player-profile-content">
+                <div class="loading">Загрузка профиля...</div>
             </div>
         </div>
 

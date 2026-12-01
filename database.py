@@ -59,7 +59,8 @@ def get_season_stats(year, limit = 20):
       COUNT(Matchday.Player_ID) as Games_Played,
       SUM(Goals) as Goals_Sum,
       SUM(Assists) as Assists_Sum,
-      SUM(Own_Goals) as Own_Goals_Sum
+      SUM(Own_Goals) as Own_Goals_Sum,
+      Players.id
   FROM Matchday INNER JOIN Players ON Players.id = Matchday.Player_ID
                 INNER JOIN Games on Games.id = Matchday.Game_ID
   WHERE Matchday.type like 'add'
@@ -67,7 +68,7 @@ def get_season_stats(year, limit = 20):
           and Games.game_date >= '{year}-01-01'
           and Games.game_date <= current_date
           and Games.Played = TRUE
-GROUP BY Players.Friendly_First_Name, Players.Friendly_Last_Name
+GROUP BY Players.id, Players.Friendly_First_Name, Players.Friendly_Last_Name
 ORDER BY Goals_Sum DESC, Assists_Sum DESC
 LIMIT {limit};
     ''')
@@ -310,7 +311,8 @@ SELECT
                  (Squad = 'Tomato' AND Games.score_tomato > Games.score_corn)
             THEN 1 ELSE 0 END) * 100.0 / COUNT(*),
         2
-    ) AS win_rate_percentage
+    ) AS win_rate_percentage,
+    Players.Id
 FROM 
     Matchday
 	
@@ -576,17 +578,31 @@ def find_player(telegram_id):
     return player
 
 
+def find_player_by_id(player_id):
+    connection_pool = create_connection_pool()
+    connection = connection_pool.getconn()
+    cursor = connection.cursor()
+    cursor.execute(
+        'SELECT Telegram_First_Name, Telegram_Last_Name, Telegram_Login, Telegram_ID, '
+        'Friendly_First_Name, Friendly_Last_Name, Informal_Friendly_First_Name, id '
+        'FROM Players WHERE id = %s',
+        (player_id,))
+    player = cursor.fetchone()
+    close_connection_pool(connection_pool)
+    return player
+
+
 def find_player_by_name(first_name, last_name):
     connection_pool = create_connection_pool()
     connection = connection_pool.getconn()
     cursor = connection.cursor()
     if (first_name is not None) and (last_name is not None):
-        cursor.execute(f"SELECT Telegram_First_Name, Telegram_Last_Name, Telegram_Login, Telegram_ID, Friendly_First_Name, Friendly_Last_Name, Informal_Friendly_First_Name, id FROM Players WHERE Friendly_First_Name = '{first_name}' AND Friendly_Last_Name = '{last_name}'")
+        cursor.execute("SELECT Telegram_First_Name, Telegram_Last_Name, Telegram_Login, Telegram_ID, Friendly_First_Name, Friendly_Last_Name, Informal_Friendly_First_Name, id FROM Players WHERE Friendly_First_Name = %s AND Friendly_Last_Name = %s", (first_name, last_name))
     else:
         if last_name is not None:
-            cursor.execute(f"SELECT Telegram_First_Name, Telegram_Last_Name, Telegram_Login, Telegram_ID, Friendly_First_Name, Friendly_Last_Name, Informal_Friendly_First_Name, id FROM Players WHERE Friendly_Last_Name = '{last_name}'")
+            cursor.execute("SELECT Telegram_First_Name, Telegram_Last_Name, Telegram_Login, Telegram_ID, Friendly_First_Name, Friendly_Last_Name, Informal_Friendly_First_Name, id FROM Players WHERE Friendly_Last_Name = %s", (last_name,))
         else:
-            cursor.execute(f"SELECT Telegram_First_Name, Telegram_Last_Name, Telegram_Login, Telegram_ID, Friendly_First_Name, Friendly_Last_Name, Informal_Friendly_First_Name, id FROM Players WHERE Friendly_First_Name = '{first_name}'")
+            cursor.execute("SELECT Telegram_First_Name, Telegram_Last_Name, Telegram_Login, Telegram_ID, Friendly_First_Name, Friendly_Last_Name, Informal_Friendly_First_Name, id FROM Players WHERE Friendly_First_Name = %s", (first_name,))
     player = cursor.fetchall()
     result = None
     if len(player) == 1:

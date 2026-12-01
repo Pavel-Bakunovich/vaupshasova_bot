@@ -210,6 +210,127 @@ def get_player(telegram_id):
         } if attendance_streak else None
     })
 
+
+def _profile_date(value):
+    return helpers.format_date(value) if value is not None else ''
+
+
+def _profile_streak(label, streak):
+    if not streak:
+        return {
+            'label': label,
+            'count': '-',
+            'start_date': '',
+            'end_date': '',
+        }
+    return {
+        'label': label,
+        'count': streak[1] if streak[1] is not None else '-',
+        'start_date': _profile_date(streak[2]),
+        'end_date': _profile_date(streak[3]),
+    }
+
+
+def _profile_single_game_record(label, records):
+    if not records:
+        return {'label': label, 'value': '-', 'date': ''}
+    record = records[0]
+    return {
+        'label': label,
+        'value': record[4] if record[4] is not None else '-',
+        'date': _profile_date(record[3]),
+    }
+
+
+@app.route('/api/players/<int:player_id>/profile')
+def get_player_profile(player_id):
+    try:
+        player = database.find_player_by_id(player_id)
+        if player is None:
+            return jsonify({'success': False, 'error': 'Player not found'}), 404
+
+        friendly_first_name = player[4] or player[0] or ''
+        friendly_last_name = player[5] or player[1] or ''
+        season_stats = [{
+            'season': int(stat[0]) if stat[0] is not None else '-',
+            'games_played': stat[1] if stat[1] is not None else '-',
+            'goals': stat[2] if stat[2] is not None else '-',
+            'assists': stat[3] if stat[3] is not None else '-',
+            'own_goals': stat[4] if stat[4] is not None else '-',
+        } for stat in database.get_individual_stats_by_season(player_id)]
+
+        individual_stats = database.get_individual_stats(player_id)
+        win_rate = database.get_win_rate(player_id)
+        streaks = [
+            _profile_streak('Максимальная серия побед подряд', database.get_top_win_streak_by_player(player_id)),
+            _profile_streak('Максимальная серия без поражений подряд', database.get_top_no_loss_streak_by_player(player_id)),
+            _profile_streak('Максимальная серия поражений подряд', database.get_top_loss_streak_by_player(player_id)),
+            _profile_streak('Текущая серия побед подряд', database.get_active_win_streak_by_player(player_id)),
+            _profile_streak('Текущая серия без поражений подряд', database.get_active_no_loss_streak_by_player(player_id)),
+            _profile_streak('Текущая серия поражений подряд', database.get_active_loss_streak_by_player(player_id)),
+        ]
+        single_game_records = [
+            _profile_single_game_record('Максимум голов в одном матче', database.get_max_goals_per_game_by_player(player_id)),
+            _profile_single_game_record('Максимум ассистов в одном матче', database.get_max_assists_per_game_by_player(player_id)),
+            _profile_single_game_record('Максимум автоголов в одном матче', database.get_max_own_goals_per_game_by_player(player_id)),
+        ]
+        totals = [
+            {'label': 'Всего голов', 'value': individual_stats[1] if individual_stats[1] is not None else '-'},
+            {'label': 'Всего ассистов', 'value': individual_stats[2] if individual_stats[2] is not None else '-'},
+            {'label': 'Всего автоголов', 'value': individual_stats[3] if individual_stats[3] is not None else '-'},
+            {'label': 'Игр за Кукурузу', 'value': individual_stats[4] if individual_stats[4] is not None else '-'},
+            {'label': 'Игр за Помидор', 'value': individual_stats[5] if individual_stats[5] is not None else '-'},
+            {'label': 'Всего побед', 'value': win_rate[4] if win_rate and win_rate[4] is not None else '-'},
+            {'label': 'Процент побед', 'value': win_rate[5] if win_rate and win_rate[5] is not None else '-', 'suffix': '%'},
+            {'label': 'Всего игр сыграно', 'value': win_rate[3] if win_rate and win_rate[3] is not None else '-'},
+        ]
+
+        last_games = []
+        for stat in database.get_last_individual_games(player_id):
+            date, score_corn, score_tomato, goals, assists, own_goals, squad = stat
+            result = '-'
+            squad_short = '-'
+            if squad is None:
+                score_corn = score_tomato = goals = assists = own_goals = '-'
+            else:
+                squad_short = 'К' if squad == constants.SQUAD_CORN else 'П'
+                if score_corn is not None and score_tomato is not None:
+                    if score_corn == score_tomato:
+                        result = 'Ничья'
+                    elif (score_corn > score_tomato) == (squad == constants.SQUAD_CORN):
+                        result = 'Победа'
+                    else:
+                        result = 'Поражение'
+            last_games.append({
+                'date': _profile_date(date),
+                'score_corn': score_corn if score_corn is not None else '-',
+                'score_tomato': score_tomato if score_tomato is not None else '-',
+                'squad': squad_short,
+                'result': result,
+                'goals': goals if goals is not None else '-',
+                'assists': assists if assists is not None else '-',
+                'own_goals': own_goals if own_goals is not None else '-',
+            })
+
+        return jsonify({
+            'success': True,
+            'player': {
+                'id': player[7],
+                'display_name': f'{friendly_first_name} {friendly_last_name}'.strip(),
+            },
+            'season_stats': season_stats,
+            'alltime_personal_stats': {
+                'streaks': streaks,
+                'single_game_records': single_game_records,
+                'totals': totals,
+            },
+            'last_games': last_games,
+        })
+    except Exception as e:
+        log_error(f"Error loading player profile {player_id}: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
 @app.route('/api/next-matchday-squad/<int:telegram_id>')
 def get_next_matchday_squad(telegram_id):
     """Get list of players registered for next matchday with proper staging"""
@@ -391,6 +512,7 @@ def get_current_season_stats():
                 'rank': i,
                 'first_name': player[0],
                 'last_name': player[1],
+                'player_id': player[6],
                 'games_played': player[2],
                 'goals': player[3],
                 'assists': player[4],
@@ -425,6 +547,7 @@ def get_alltime_stats():
             players.append({
                 'first_name': player[0],
                 'last_name': player[1],
+                'player_id': player[9],
                 'games_played': player[2],
                 'goals': player[3],
                 'assists': player[4],

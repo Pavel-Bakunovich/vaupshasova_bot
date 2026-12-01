@@ -19,9 +19,18 @@ if (!user || !user.id) {
 let currentPlayerData = null;
 let goldenVaupshasAwards = null;
 let goldenVaupshasView = 'year';
+let playerNameIndex = new Map();
+let profileReturnScreen = 'home-screen';
+let profileRequestId = 0;
 
 // Initialization
 document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('click', event => {
+        const playerLinkElement = event.target instanceof Element
+            ? event.target.closest('.player-link')
+            : null;
+        if (playerLinkElement) openPlayerProfile(playerLinkElement.dataset.playerId);
+    });
     if (user && user.id) {
         initializeApp();
     } else {
@@ -31,8 +40,152 @@ document.addEventListener('DOMContentLoaded', function() {
 
 async function initializeApp() {
     logAppOpen();
+    await loadPlayerNameIndex();
     await loadPlayerData();
     await loadSquadList();
+}
+
+async function loadPlayerNameIndex() {
+    try {
+        const response = await fetch('/api/alltime-stats');
+        if (!response.ok) throw new Error('Failed to load player name index');
+        const data = await response.json();
+        if (!data.success) throw new Error(data.error || 'Failed to load player name index');
+
+        playerNameIndex = new Map();
+        for (const player of data.stats) {
+            const name = `${player.first_name || ''} ${player.last_name || ''}`.trim();
+            const key = name.toLocaleLowerCase('ru');
+            if (playerNameIndex.has(key)) {
+                playerNameIndex.set(key, null);
+            } else {
+                playerNameIndex.set(key, player.player_id);
+            }
+        }
+    } catch (error) {
+        console.error('Error loading player name index:', error);
+    }
+}
+
+function playerLink(name, playerId = null) {
+    const displayName = String(name ?? '');
+    const indexedId = playerNameIndex.get(displayName.trim().toLocaleLowerCase('ru'));
+    const resolvedId = playerId ?? indexedId;
+    const numericId = Number(resolvedId);
+    if (!Number.isInteger(numericId) || numericId <= 0) return escapeHtml(displayName);
+    return `<button type="button" class="player-link" data-player-id="${numericId}">${escapeHtml(displayName)}</button>`;
+}
+
+function playerNamesAsLinks(names) {
+    return String(names ?? '').split(/\s*,\s*/).map(name => playerLink(name)).join(', ');
+}
+
+function openPlayerProfile(playerId) {
+    const parsedPlayerId = Number(playerId);
+    if (!Number.isInteger(parsedPlayerId) || parsedPlayerId <= 0) return;
+    if (document.getElementById('player-profile-screen').classList.contains('active') === false) {
+        const activeScreen = document.querySelector('.screen.active');
+        profileReturnScreen = activeScreen ? activeScreen.id : 'home-screen';
+    }
+    showScreen('player-profile-screen');
+    loadPlayerProfile(parsedPlayerId);
+}
+
+function returnFromPlayerProfile() {
+    showScreen(profileReturnScreen || 'home-screen');
+}
+
+async function loadPlayerProfile(playerId) {
+    const content = document.getElementById('player-profile-content');
+    const requestId = ++profileRequestId;
+    content.innerHTML = '<div class="loading">Загрузка профиля...</div>';
+    document.getElementById('player-profile-name').textContent = 'Загрузка...';
+    try {
+        const response = await fetch(`/api/players/${playerId}/profile`);
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'Failed to load player profile');
+        if (requestId !== profileRequestId) return;
+
+        document.getElementById('player-profile-name').textContent = data.player.display_name;
+        renderPlayerProfile(data, content);
+    } catch (error) {
+        if (requestId !== profileRequestId) return;
+        console.error('Error loading player profile:', error);
+        document.getElementById('player-profile-name').textContent = '';
+        content.innerHTML = '<div class="error">Ошибка при загрузке профиля игрока</div>';
+    }
+}
+
+function renderPlayerProfile(profile, content) {
+    const seasonRows = profile.season_stats.map(stat => `
+        <tr>
+            <td>${escapeHtml(stat.season)}</td>
+            <td>${escapeHtml(stat.games_played)}</td>
+            <td>${escapeHtml(stat.goals)}</td>
+            <td>${escapeHtml(stat.assists)}</td>
+            <td>${escapeHtml(stat.own_goals)}</td>
+        </tr>
+    `).join('');
+    const streakRows = profile.alltime_personal_stats.streaks.map(streak => `
+        <div class="profile-stat-row">
+            <span>${escapeHtml(streak.label)}</span>
+            <strong>${escapeHtml(streak.count)}${streak.start_date ? ` (${escapeHtml(streak.start_date)} – ${escapeHtml(streak.end_date)})` : ''}</strong>
+        </div>
+    `).join('');
+    const recordRows = profile.alltime_personal_stats.single_game_records.map(record => `
+        <div class="profile-stat-row">
+            <span>${escapeHtml(record.label)}</span>
+            <strong>${escapeHtml(record.value)}${record.date ? ` (${escapeHtml(record.date)})` : ''}</strong>
+        </div>
+    `).join('');
+    const totalCards = profile.alltime_personal_stats.totals.map(stat => `
+        <div class="profile-total-card">
+            <span>${escapeHtml(stat.label)}</span>
+            <strong>${escapeHtml(stat.value)}${escapeHtml(stat.suffix || '')}</strong>
+        </div>
+    `).join('');
+    const lastGameRows = profile.last_games.map(game => `
+        <tr>
+            <td>${escapeHtml(game.date)}</td>
+            <td>${escapeHtml(game.score_corn)} : ${escapeHtml(game.score_tomato)}</td>
+            <td>${escapeHtml(game.squad)}</td>
+            <td>${escapeHtml(game.result)}</td>
+            <td>${escapeHtml(game.goals)}</td>
+            <td>${escapeHtml(game.assists)}</td>
+            <td>${escapeHtml(game.own_goals)}</td>
+        </tr>
+    `).join('');
+
+    content.innerHTML = `
+        <section class="profile-section">
+            <h2 class="section-title">📈 Статистика по сезонам</h2>
+            ${profile.season_stats.length ? `
+                <div class="table-responsive">
+                    <table class="stat-table">
+                        <thead><tr><th>Сезон</th><th>Игры</th><th>Голы</th><th>Асисты</th><th>Автоголы</th></tr></thead>
+                        <tbody>${seasonRows}</tbody>
+                    </table>
+                </div>` : '<div class="loading">Статистики по сезонам пока нет</div>'}
+        </section>
+        <section class="profile-section">
+            <h2 class="section-title">📊 Личная статистика за все время</h2>
+            <h3 class="profile-subtitle">Серии</h3>
+            <div class="profile-stat-list">${streakRows}</div>
+            <h3 class="profile-subtitle">Рекорды за один матч</h3>
+            <div class="profile-stat-list">${recordRows}</div>
+            <h3 class="profile-subtitle">Итоги</h3>
+            <div class="profile-total-grid">${totalCards}</div>
+        </section>
+        <section class="profile-section">
+            <h2 class="section-title">📜 Последние игры</h2>
+            ${profile.last_games.length ? `
+                <div class="table-responsive">
+                    <table class="stat-table profile-games-table">
+                        <thead><tr><th>Дата</th><th>Счет</th><th>Команда</th><th>Результат</th><th>Голы</th><th>Асисты</th><th>Автоголы</th></tr></thead>
+                        <tbody>${lastGameRows}</tbody>
+                    </table>
+                </div>` : '<div class="loading">Последних игр пока нет</div>'}
+        </section>`;
 }
 
 // Fire-and-forget: tell the server someone opened the app (shows up in Railway logs)
@@ -209,7 +362,7 @@ function displaySquadList(squadAdd, squadChair, squadMaybe, squadRemove) {
                     <div class="slot-number">${slotNumber}</div>
                     <div class="slot-content">
                         ${squadEmoji ? '<span class="squad-emoji">' + squadEmoji + '</span>' : ''}
-                        <span class="player-name">${displayName}</span>
+                        ${playerLink(displayName, player.id)}
                         <span class="timestamp">${formatTimeStamp(player.time_stamp)}</span>
                     </div>
                 </div>
@@ -236,7 +389,7 @@ function displaySquadList(squadAdd, squadChair, squadMaybe, squadRemove) {
                 <div class="squad-slot other-category ${borderClass}">
                     <div class="slot-emoji">🪑</div>
                     <div class="slot-content">
-                        <span class="player-name">${displayName}</span>
+                        ${playerLink(displayName, player.id)}
                         <span class="timestamp">${formatTimeStamp(player.time_stamp)}</span>
                     </div>
                 </div>
@@ -254,7 +407,7 @@ function displaySquadList(squadAdd, squadChair, squadMaybe, squadRemove) {
                 <div class="squad-slot other-category ${borderClass}">
                     <div class="slot-emoji">❓</div>
                     <div class="slot-content">
-                        <span class="player-name">${displayName}</span>
+                        ${playerLink(displayName, player.id)}
                         <span class="timestamp">${formatTimeStamp(player.time_stamp) || ''}</span>
                     </div>
                 </div>
@@ -272,7 +425,7 @@ function displaySquadList(squadAdd, squadChair, squadMaybe, squadRemove) {
                 <div class="squad-slot other-category ${borderClass}">
                     <div class="slot-emoji">❌</div>
                     <div class="slot-content">
-                        <span class="player-name">${displayName}</span>
+                        ${playerLink(displayName, player.id)}
                         <span class="timestamp">${formatTimeStamp(player.time_stamp) || ''}</span>
                     </div>
                 </div>
@@ -336,7 +489,7 @@ async function loadSeasonStats() {
             tbody.innerHTML = data.players.map(player => `
                 <tr>
                     <td>${player.rank}</td>
-                    <td>${player.first_name} ${player.last_name}</td>
+                    <td>${playerLink(`${player.first_name} ${player.last_name}`, player.player_id)}</td>
                     <td>${player.games_played}</td>
                     <td>${player.goals}</td>
                     <td>${player.assists}</td>
@@ -556,7 +709,7 @@ function renderGoldenVaupshas() {
                 const names = Array.isArray(winner) ? winner : [winner];
                 return `<div class="award-season-row">
                     <div class="award-category">${escapeHtml(year)}</div>
-                    <div class="award-winners">${names.map(escapeHtml).join('<span class="award-tie"> · </span>')}</div>
+                    <div class="award-winners">${names.map(name => playerLink(name)).join('<span class="award-tie"> · </span>')}</div>
                 </div>`;
             }).join('');
             if (!rows) return '';
@@ -575,7 +728,7 @@ function renderGoldenVaupshas() {
             const names = Array.isArray(winner) ? winner : [winner];
             return `<div class="award-row">
                 <div class="award-category">${escapeHtml(category)}</div>
-                <div class="award-winners">${names.map(escapeHtml).join('<span class="award-tie"> · </span>')}</div>
+                <div class="award-winners">${names.map(name => playerLink(name)).join('<span class="award-tie"> · </span>')}</div>
             </div>`;
         }).join('');
         return `<section class="awards-year">
@@ -589,7 +742,7 @@ function renderGoldenVaupshas() {
 
 function formatSeasonLeader(leader) {
     if (!leader) return '—';
-    return `${escapeHtml(leader.names)} (${leader.value})`;
+    return `${playerNamesAsLinks(leader.names)} (${escapeHtml(leader.value)})`;
 }
 
 async function loadSeasonsHistory() {
@@ -710,7 +863,7 @@ function renderPlayerRecord(item, rank, maxValue, currentName) {
         <div class="record-row${rank === 1 ? ' leader' : ''}${isMe ? ' me' : ''}">
             ${recordRankBadge(rank)}
             <div class="record-main">
-                <div class="record-name">${escapeHtml(item.name)}</div>
+                <div class="record-name">${playerLink(item.name, item.player_id)}</div>
                 ${item.detail ? `<div class="record-detail">${escapeHtml(item.detail)}</div>` : ''}
                 ${bar}
             </div>
@@ -726,9 +879,9 @@ function renderPairRecord(item, rank, currentName) {
             <div class="record-main">
                 <div class="record-name record-pair">
                     <span class="record-team">${escapeHtml(item.emoji)}</span>
-                    <span>${escapeHtml(item.names[0])}</span>
+                    <span>${playerLink(item.names[0], item.player_ids?.[0])}</span>
                     <span class="record-plus">+</span>
-                    <span>${escapeHtml(item.names[1])}</span>
+                    <span>${playerLink(item.names[1], item.player_ids?.[1])}</span>
                 </div>
             </div>
             <div class="record-value">${formatRecordValue(item.value, item.unit)}</div>
@@ -871,14 +1024,13 @@ async function loadGamesLog() {
         data.games.forEach(game => {
             const cornScore = game.score_corn > game.score_tomato ? `<b>${game.score_corn}</b>` : game.score_corn;
             const tomatoScore = game.score_tomato > game.score_corn ? `<b>${game.score_tomato}</b>` : game.score_tomato;
-            const topScorer = game.top_scorers ? `${game.top_scorers} (${game.top_goals})` : '—';
             const played = game.player_played ? `✅${game.player_squad_emoji ? ' ' + game.player_squad_emoji : ''}` : '—';
             html += `<tr${game.player_played ? ' class="player-played"' : ''}>
                 <td class="date-col">${game.date}</td>
                 <td class="team-col">🌽</td>
                 <td class="score-col">${cornScore}&nbsp;:&nbsp;${tomatoScore}</td>
                 <td class="team-col">🍅</td>
-                <td>${topScorer}</td>
+                <td>${game.top_scorers ? `${playerNamesAsLinks(game.top_scorers)} (${escapeHtml(game.top_goals)})` : '—'}</td>
                 <td class="played-col">${played}</td>
             </tr>`;
         });
@@ -907,7 +1059,7 @@ async function loadAlltimeStatsTable() {
             data.stats.forEach((player, i) => {
                 html += `<tr>
                     <td>${i+1}</td>
-                    <td>${player.first_name} ${player.last_name}</td>
+                    <td>${playerLink(`${player.first_name} ${player.last_name}`, player.player_id)}</td>
                     <td>${player.games_played}</td>
                     <td>${player.goals}</td>
                     <td>${player.assists}</td>
