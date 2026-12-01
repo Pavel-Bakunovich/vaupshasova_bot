@@ -947,7 +947,9 @@ body {
 }
 
 .awards-view-button.active {
-    background: var(--tg-theme-bg-color, #fff);
+    background: #f4b942;
+    color: #392700;
+    font-weight: 700;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
 }
 
@@ -1013,8 +1015,9 @@ body {
 
 .awards-category-title {
     margin-bottom: 4px;
-    color: var(--tg-theme-text-color, #000);
+    color: #b87900;
     font-size: 17px;
+    font-weight: 800;
     line-height: 1.35;
     overflow-wrap: anywhere;
 }
@@ -1029,12 +1032,4 @@ body {
     min-width: 0;
     padding: 9px 0;
     border-top: 1px solid var(--tg-theme-hint-color, #e0e0e0);
-}
-
-.award-season-year {
-    margin-bottom: 3px;
-    color: #b87900;
-    font-size: 12px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
 }

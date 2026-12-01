@@ -555,7 +555,7 @@ function renderGoldenVaupshas() {
                 if (!winner || (Array.isArray(winner) && winner.length === 0)) return '';
                 const names = Array.isArray(winner) ? winner : [winner];
                 return `<div class="award-season-row">
-                    <div class="award-season-year">${escapeHtml(year)}</div>
+                    <div class="award-category">${escapeHtml(year)}</div>
                     <div class="award-winners">${names.map(escapeHtml).join('<span class="award-tie"> · </span>')}</div>
                 </div>`;
             }).join('');
